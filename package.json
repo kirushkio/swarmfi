@@ -1,0 +1,16 @@
+{
+  "name": "swarmfi",
+  "version": "1.0.0",
+  "description": "Dummy agent pipeline",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "ethers": "^6.16.0"
+  }
+}

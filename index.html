@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SwarmFi — Decentralized AI Trading Swarm</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --card-bg: #111118;
+            --border: #1e1e2e;
+            --purple: #7c3aed;
+            --purple-hover: #6d28d9;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #ef4444;
+            --blue: #3b82f6;
+            --pink: #ec4899;
+            --text: #e2e8f0;
+            --muted: #64748b;
+            --sidebar-bg: #0d0d14;
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-sans);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+            /* Subtle scanline and grid pattern */
+            background-image: 
+                linear-gradient(to right, rgba(30, 30, 46, 0.4) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 30, 46, 0.4) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Layout */
+        .sidebar {
+            width: 60px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+            position: fixed;
+            height: 100vh;
+            z-index: 100;
+            overflow: hidden;
+        }
+
+        .sidebar:hover { width: 200px; }
+
+        .main-content {
+            margin-left: 60px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            transition: margin-left 0.3s ease;
+            position: relative;
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar {
+                width: 100%;
+                height: 60px;
+                flex-direction: row;
+                position: fixed;
+                bottom: 0;
+                top: auto;
+                border-right: none;
+                border-top: 1px solid var(--border);
+            }
+            .sidebar:hover { width: 100%; }
+            .main-content { margin-left: 0; margin-bottom: 60px; }
+        }
+
+        /* Sidebar content */
+        .sidebar-logo {
+            padding: 1.25rem 1rem;
+            font-weight: 700;
+            color: var(--purple);
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            white-space: nowrap;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-item {
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .nav-item:hover { background: rgba(124, 58, 237, 0.1); color: var(--text); }
+        .nav-item.active { color: var(--purple); border-left: 3px solid var(--purple); background: rgba(124, 58, 237, 0.05); }
+
+        @media (max-width: 768px) {
+            .sidebar-logo { display: none; }
+            .nav-item { flex: 1; justify-content: center; border-left: none; }
+            .nav-item.active { border-left: none; border-top: 3px solid var(--purple); }
+            .nav-item span:not(.icon) { display: none; }
+        }
+
+        /* Navbar */
+        .navbar {
+            height: 60px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.5rem;
+            background: rgba(10, 10, 15, 0.9);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 90;
+        }
+
+        .nav-left, .nav-right { display: flex; align-items: center; gap: 1.5rem; }
+        .clock { font-family: var(--font-mono); color: var(--muted); font-size: 0.875rem; }
+        
+        .status-pill {
+            display: flex; align-items: center; gap: 0.5rem;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--green);
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+        .wallet-pill { font-family: var(--font-mono); font-size: 0.875rem; color: var(--text); background: var(--card-bg); padding: 0.5rem 1rem; border-radius: 9999px; border: 1px solid var(--border); }
+        .bell { position: relative; cursor: pointer; font-size: 1.25rem; }
+        .bell::after { content: ''; position: absolute; top: 0; right: 0; width: 8px; height: 8px; background: var(--red); border-radius: 50%; }
+
+        /* Pages */
+        .page { display: none; padding: 1.5rem; animation: fadeIn 0.4s ease-out; }
+        .page.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Dashboard Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 0.5rem; padding: 1.25rem; transition: transform 0.3s; }
+        .card:hover { transform: translateY(-2px); border-color: var(--muted); }
+        .stat-card { border-left: 4px solid var(--purple); }
+        .stat-title { color: var(--muted); font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; }
+        .stat-value { font-size: 1.875rem; font-weight: 700; }
+
+        /* Pipeline */
+        .pipeline-wrapper { margin-bottom: 2.5rem; overflow-x: auto; padding-bottom: 1rem; }
+        .pipeline { display: flex; align-items: center; gap: 1rem; min-width: 800px; }
+        
+        .agent-card { flex: 1; position: relative; overflow: hidden; }
+        .agent-card.active { border-color: var(--purple); box-shadow: 0 0 20px rgba(124, 58, 237, 0.2); }
+        .agent-card.done { border-color: var(--green); }
+        .agent-card.failed { border-color: var(--red); }
+        
+        .agent-ens { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 0.25rem; }
+        .agent-role { font-size: 1.125rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .agent-desc { font-size: 0.875rem; color: var(--muted); margin-bottom: 1rem; }
+        .sponsor-badge { display: inline-block; font-size: 0.7rem; padding: 0.2rem 0.5rem; border-radius: 9999px; font-weight: 600; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+        .timestamp { position: absolute; bottom: 1.25rem; right: 1.25rem; font-size: 0.7rem; color: var(--muted); }
+
+        .status-ring { position: absolute; top: 1.25rem; right: 1.25rem; width: 12px; height: 12px; border-radius: 50%; background: var(--border); }
+        .active .status-ring { background: transparent; border: 2px solid var(--purple); border-top-color: transparent; animation: spin 1s linear infinite; width: 16px; height: 16px; right: 1.1rem; top: 1.1rem; }
+        .done .status-ring { background: var(--green); }
+        .failed .status-ring { background: var(--red); }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .arrow-container { position: relative; width: 40px; height: 2px; background: var(--border); flex-shrink: 0; }
+        .arrow-container.active { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+        .moving-dot { position: absolute; width: 8px; height: 8px; background: var(--text); border-radius: 50%; top: -3px; left: 0; opacity: 0; }
+        .arrow-container.active .moving-dot { animation: moveDot 1s linear infinite; opacity: 1; }
+        
+        @keyframes moveDot { 0% { left: 0; } 100% { left: 100%; } }
+
+        /* Controls */
+        .controls { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 2rem; background: var(--card-bg); padding: 1.5rem; border: 1px solid var(--border); border-radius: 0.75rem; }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; color: var(--text); font-family: var(--font-sans); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: linear-gradient(135deg, var(--purple), var(--purple-hover)); box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3); }
+        .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(124, 58, 237, 0.5); transform: translateY(-1px); }
+        .btn-outline { background: transparent; border: 1px solid var(--border); }
+        .btn-outline:hover:not(:disabled) { border-color: var(--muted); }
+
+        .toggle { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border); transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: var(--text); transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--purple); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        /* Success Banner */
+        #banner { position: fixed; top: 0; left: 50%; transform: translate(-50%, -100%); background: var(--green); color: #000; padding: 1rem 2rem; border-bottom-left-radius: 0.5rem; border-bottom-right-radius: 0.5rem; font-weight: 600; z-index: 1000; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #banner.show { transform: translate(-50%, 0); }
+
+        /* Chart */
+        .chart-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.5rem; margin-bottom: 2rem; position: relative; height: 300px; }
+        .chart-title { font-weight: 600; margin-bottom: 1rem; }
+        #gapChart { width: 100%; height: 220px; }
+
+        /* Table */
+        .table-container { background: var(--card-bg); border: 1px solid var(--border); border-radius: 0.75rem; overflow-x: auto; margin-bottom: 2rem; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        th { color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+        tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+        .pill-approved { color: var(--green); background: rgba(16, 185, 129, 0.1); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
+        .pill-rejected { color: var(--red); background: rgba(239, 68, 68, 0.1); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
+
+        /* Log Panel */
+        .log-panel { background: #050508; border: 1px solid var(--border); border-radius: 0.75rem; display: flex; flex-direction: column; margin-bottom: 2rem; }
+        .log-header { padding: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+        .log-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .filter-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.75rem; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 0.5rem; }
+        .filter-btn.active { background: var(--border); color: var(--text); }
+        .filter-btn span.badge { background: rgba(255,255,255,0.1); padding: 0.1rem 0.3rem; border-radius: 4px; }
+        .log-content { padding: 1rem; height: 250px; overflow-y: auto; font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.6; }
+        .log-line { margin-bottom: 0.25rem; display: flex; gap: 0.5rem; }
+        .log-line.hide { display: none; }
+        .log-time { color: var(--muted); flex-shrink: 0; }
+        .log-msg { word-break: break-all; }
+
+        /* Sponsors */
+        .sponsors-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
+        .sponsor-card { background: var(--card-bg); border: 1px solid var(--border); padding: 1rem; border-radius: 0.5rem; flex: 1; min-width: 200px; display: flex; justify-content: space-between; align-items: center; text-decoration: none; transition: 0.2s; }
+        .sponsor-card:hover { border-color: var(--muted); }
+        .sponsor-info h4 { color: var(--text); margin-bottom: 0.25rem; font-size: 0.875rem; }
+        .sponsor-info p { color: var(--muted); font-size: 0.75rem; }
+        .sponsor-status { font-size: 0.75rem; font-weight: 600; }
+
+        /* Settings */
+        .settings-section { margin-bottom: 2rem; background: var(--card-bg); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.5rem; }
+        .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+        .settings-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+        /* Footer */
+        .footer { padding: 2rem 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; color: var(--muted); font-size: 0.875rem; flex-wrap: wrap; gap: 1rem; margin-top: auto; }
+        
+        /* Utils */
+        .skeleton { background: linear-gradient(90deg, var(--card-bg) 25%, var(--border) 50%, var(--card-bg) 75%); background-size: 200% 100%; animation: skeletonLoad 1.5s infinite; border-radius: 4px; display: inline-block; min-width: 50px; min-height: 20px; }
+        @keyframes skeletonLoad { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    </style>
+</head>
+<body>
+
+    <div id="banner">Success! Trade completed.</div>
+
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+        <div class="sidebar-logo">
+            <span>◆</span>
+            <span>SwarmFi</span>
+        </div>
+        <div class="nav-item active" onclick="showPage('dashboard')">
+            <span class="icon">🏠</span> <span>Dashboard</span>
+        </div>
+        <div class="nav-item" onclick="showPage('history')">
+            <span class="icon">📋</span> <span>Trade History</span>
+        </div>
+        <div class="nav-item" onclick="showPage('logs')">
+            <span class="icon">📄</span> <span>Agent Logs</span>
+        </div>
+        <div class="nav-item" onclick="showPage('analytics')">
+            <span class="icon">📊</span> <span>Analytics</span>
+        </div>
+        <div class="nav-item" onclick="showPage('settings')">
+            <span class="icon">⚙️</span> <span>Settings</span>
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+        <!-- NAVBAR -->
+        <div class="navbar">
+            <div class="nav-left">
+                <div class="clock" id="clock">00:00:00</div>
+            </div>
+            <div class="nav-right">
+                <div class="status-pill">
+                    <div class="dot"></div> Gensyn Testnet — Live
+                </div>
+                <div class="bell">🔔</div>
+                <div class="wallet-pill">0x4f3a...8c2d</div>
+            </div>
+        </div>
+
+        <!-- DASHBOARD PAGE -->
+        <div id="page-dashboard" class="page active">
+            
+            <div class="stats-grid">
+                <div class="card stat-card">
+                    <div class="stat-title">Price Gap</div>
+                    <div class="stat-value" style="color: var(--blue);" id="val-gap"><span class="skeleton"></span></div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-title">Risk Score</div>
+                    <div class="stat-value" id="val-score"><span class="skeleton"></span></div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-title">Decision</div>
+                    <div class="stat-value" id="val-decision"><span class="skeleton"></span></div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-title">Trades Run</div>
+                    <div class="stat-value" style="color: var(--green);" id="val-trades">0</div>
+                </div>
+            </div>
+
+            <div class="pipeline-wrapper">
+                <div class="pipeline">
+                    
+                    <div class="card agent-card" id="card-scout">
+                        <div class="status-ring"></div>
+                        <div class="agent-ens">scout.swarm.eth</div>
+                        <div class="agent-role">Scout</div>
+                        <div class="agent-desc">Monitors markets for arb opportunities.</div>
+                        <div class="sponsor-badge" style="color: var(--purple);">◆ AXL Message</div>
+                        <div class="timestamp" id="ts-scout">Waiting...</div>
+                    </div>
+
+                    <div class="arrow-container" id="arrow-1"><div class="moving-dot"></div></div>
+
+                    <div class="card agent-card" id="card-analyst">
+                        <div class="status-ring"></div>
+                        <div class="agent-ens">analyst.swarm.eth</div>
+                        <div class="agent-role">Analyst</div>
+                        <div class="agent-desc">Scores risk and stores execution logs.</div>
+                        <div class="sponsor-badge" style="color: var(--blue);">◆ 0G Storage</div>
+                        <div class="timestamp" id="ts-analyst">Waiting...</div>
+                    </div>
+
+                    <div class="arrow-container" id="arrow-2"><div class="moving-dot"></div></div>
+
+                    <div class="card agent-card" id="card-trader">
+                        <div class="status-ring"></div>
+                        <div class="agent-ens">trader.swarm.eth</div>
+                        <div class="agent-role">Trader</div>
+                        <div class="agent-desc">Fetches live quotes and builds TX.</div>
+                        <div class="sponsor-badge" style="color: var(--pink);">◆ Uniswap</div>
+                        <div class="timestamp" id="ts-trader">Waiting...</div>
+                    </div>
+
+                    <div class="arrow-container" id="arrow-3"><div class="moving-dot"></div></div>
+
+                    <div class="card agent-card" id="card-executor">
+                        <div class="status-ring"></div>
+                        <div class="agent-ens">executor.swarm.eth</div>
+                        <div class="agent-role">Executor</div>
+                        <div class="agent-desc">Submits TX payload to testnet.</div>
+                        <div class="sponsor-badge" style="color: var(--green);">◆ KeeperHub</div>
+                        <div class="timestamp" id="ts-executor">Waiting...</div>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" id="btn-run">Run Swarm</button>
+                <div style="display:flex; align-items:center; gap: 0.75rem; font-size: 0.875rem; font-weight: 500;">
+                    <span>Force Price Gap > 2%</span>
+                    <label class="toggle">
+                        <input type="checkbox" id="toggle-force">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <button class="btn btn-outline" id="btn-reset" style="margin-left: auto;">Reset Pipeline</button>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Price Gap History (%)</div>
+                <canvas id="gapChart"></canvas>
+            </div>
+
+            <div class="table-container">
+                <table id="dash-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Time</th>
+                            <th>Pair</th>
+                            <th>Gap %</th>
+                            <th>Score</th>
+                            <th>Decision</th>
+                            <th>Tx Hash</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Rows added here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="log-panel">
+                <div class="log-header">
+                    <div style="font-weight: 600;">Terminal Output</div>
+                    <div class="log-filters" id="log-filters">
+                        <button class="filter-btn active" data-filter="ALL">ALL <span class="badge" id="c-ALL">0</span></button>
+                        <button class="filter-btn" data-filter="INFO">INFO <span class="badge" id="c-INFO">0</span></button>
+                        <button class="filter-btn" data-filter="SUCCESS">SUCCESS <span class="badge" id="c-SUCCESS">0</span></button>
+                        <button class="filter-btn" data-filter="WARNING">WARNING <span class="badge" id="c-WARNING">0</span></button>
+                        <button class="filter-btn" data-filter="ERROR">ERROR <span class="badge" id="c-ERROR">0</span></button>
+                    </div>
+                </div>
+                <div class="log-content" id="dash-logs"></div>
+            </div>
+
+            <h3 style="margin-bottom: 1rem;">Powered By</h3>
+            <div class="sponsors-row">
+                <a href="https://docs.gensyn.ai" target="_blank" class="sponsor-card">
+                    <div class="sponsor-info">
+                        <h4><span style="color:var(--purple)">◆</span> Gensyn AXL</h4>
+                        <p>Agent messaging layer</p>
+                    </div>
+                    <div class="sponsor-status" style="color:var(--amber)">⏳ Pending</div>
+                </a>
+                <a href="https://docs.0g.ai" target="_blank" class="sponsor-card">
+                    <div class="sponsor-info">
+                        <h4><span style="color:var(--blue)">◆</span> 0G Storage</h4>
+                        <p>Decentralized memory</p>
+                    </div>
+                    <div class="sponsor-status" style="color:var(--amber)">⏳ Pending</div>
+                </a>
+                <a href="https://api-docs.uniswap.org" target="_blank" class="sponsor-card">
+                    <div class="sponsor-info">
+                        <h4><span style="color:var(--pink)">◆</span> Uniswap</h4>
+                        <p>Swap quote engine</p>
+                    </div>
+                    <div class="sponsor-status" style="color:var(--green)">✅ Connected</div>
+                </a>
+                <a href="https://docs.keeperhub.com" target="_blank" class="sponsor-card">
+                    <div class="sponsor-info">
+                        <h4><span style="color:var(--green)">◆</span> KeeperHub</h4>
+                        <p>Safe tx execution</p>
+                    </div>
+                    <div class="sponsor-status" style="color:var(--green)">✅ Connected</div>
+                </a>
+                <a href="https://docs.ens.domains" target="_blank" class="sponsor-card">
+                    <div class="sponsor-info">
+                        <h4><span style="color:var(--amber)">◆</span> ENS</h4>
+                        <p>Agent identity</p>
+                    </div>
+                    <div class="sponsor-status" style="color:var(--amber)">⏳ Pending</div>
+                </a>
+            </div>
+
+        </div>
+
+        <!-- HISTORY PAGE -->
+        <div id="page-history" class="page">
+            <h2 style="margin-bottom: 1.5rem;">Trade History</h2>
+            <div class="controls" style="padding: 1rem;">
+                <input type="text" placeholder="Search hash or decision..." style="background:var(--bg); border:1px solid var(--border); color:var(--text); padding:0.5rem 1rem; border-radius:0.5rem; width:300px;">
+                <button class="btn btn-outline" style="margin-left:auto;">Export CSV</button>
+            </div>
+            <div class="table-container">
+                <table id="full-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Time</th>
+                            <th>Pair</th>
+                            <th>Gap %</th>
+                            <th>Score</th>
+                            <th>Decision</th>
+                            <th>Tx Hash</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- LOGS PAGE -->
+        <div id="page-logs" class="page" style="display:flex; flex-direction:column; height: calc(100vh - 60px - 80px);">
+            <h2 style="margin-bottom: 1.5rem;">Full Agent Logs</h2>
+            <div class="log-panel" style="flex:1; margin-bottom:0;">
+                <div class="log-header">
+                    <div class="log-filters" id="full-log-filters"></div>
+                    <button class="btn btn-outline" style="padding:0.25rem 0.75rem; font-size:0.75rem;">Toggle Auto-Scroll</button>
+                </div>
+                <div class="log-content" id="full-logs" style="height: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- ANALYTICS PAGE -->
+        <div id="page-analytics" class="page">
+            <h2 style="margin-bottom: 1.5rem;">Analytics</h2>
+            <div class="stats-grid">
+                <div class="card"><div class="stat-title">Total Trades Run</div><div class="stat-value" id="a-trades">0</div></div>
+                <div class="card"><div class="stat-title">Approval Rate</div><div class="stat-value" id="a-appr">0%</div></div>
+                <div class="card"><div class="stat-title">Avg Risk Score</div><div class="stat-value" id="a-risk">0.0</div></div>
+                <div class="card"><div class="stat-title">Avg Price Gap</div><div class="stat-value" id="a-gap">0.0%</div></div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">Risk Scores Over Time</div>
+                <canvas id="riskChart"></canvas>
+            </div>
+        </div>
+
+        <!-- SETTINGS PAGE -->
+        <div id="page-settings" class="page">
+            <h2 style="margin-bottom: 1.5rem;">Settings</h2>
+            
+            <div class="settings-section">
+                <h3 style="margin-bottom: 1rem; color:var(--purple);">Trading Config</h3>
+                <div class="settings-row">
+                    <div>
+                        <div style="font-weight:600;">Price Gap Threshold</div>
+                        <div style="font-size:0.875rem; color:var(--muted);">Minimum gap to trigger Analyst (1-5%)</div>
+                    </div>
+                    <input type="range" min="1" max="5" value="2" step="0.5">
+                </div>
+                <div class="settings-row">
+                    <div>
+                        <div style="font-weight:600;">Risk Score Threshold</div>
+                        <div style="font-size:0.875rem; color:var(--muted);">Minimum score to approve trade (5-10)</div>
+                    </div>
+                    <input type="range" min="5" max="10" value="7" step="0.5">
+                </div>
+                <div class="settings-row">
+                    <div>
+                        <div style="font-weight:600;">Auto Run</div>
+                        <div style="font-size:0.875rem; color:var(--muted);">Run swarm automatically every 30s</div>
+                    </div>
+                    <label class="toggle"><input type="checkbox"><span class="slider"></span></label>
+                </div>
+                <div class="settings-row">
+                    <div>
+                        <div style="font-weight:600;">Demo Mode</div>
+                        <div style="font-size:0.875rem; color:var(--muted);">Force mock data even if backend is online</div>
+                    </div>
+                    <label class="toggle"><input type="checkbox" id="toggle-demo" checked><span class="slider"></span></label>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h3 style="margin-bottom: 1rem; color:var(--purple);">API Keys Status</h3>
+                <p style="font-size:0.875rem; color:var(--muted); margin-bottom:1rem;">Add real keys to .env file to activate full mode.</p>
+                <table style="width:100%; border-collapse:collapse;">
+                    <tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem 0; font-family:var(--font-mono);">ETH_RPC_URL</td><td style="color:var(--green); text-align:right;">✅ Connected</td></tr>
+                    <tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem 0; font-family:var(--font-mono);">UNISWAP_API_KEY</td><td style="color:var(--green); text-align:right;">✅ Connected</td></tr>
+                    <tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem 0; font-family:var(--font-mono);">KEEPERHUB_KEY</td><td style="color:var(--green); text-align:right;">✅ Connected</td></tr>
+                    <tr style="border-bottom:1px solid var(--border);"><td style="padding:0.75rem 0; font-family:var(--font-mono);">ZERO_G_ENDPOINT</td><td style="color:var(--amber); text-align:right;">⏳ Pending</td></tr>
+                    <tr><td style="padding:0.75rem 0; font-family:var(--font-mono);">AXL_API_KEY</td><td style="color:var(--amber); text-align:right;">⏳ Pending</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="footer">
+            <div>SwarmFi © 2025 — Decentralized AI Trading Swarm</div>
+            <div>v0.1.0 — Testnet Only — No Real Money</div>
+            <div style="display:flex; gap:1rem;">
+                <span style="cursor:pointer; color:var(--text);">GitHub</span>
+                <span style="cursor:pointer; color:var(--text);">Discord</span>
+                <span style="cursor:pointer; color:var(--text);">Twitter</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // INIT
+        setTimeout(() => {
+            document.getElementById('val-gap').innerHTML = '—';
+            document.getElementById('val-score').innerHTML = '—';
+            document.getElementById('val-decision').innerHTML = '—';
+        }, 500);
+
+        // CLOCK
+        setInterval(() => {
+            document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+        }, 1000);
+
+        // ROUTING
+        function showPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + id).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            if (id === 'dashboard' || id === 'analytics') {
+                drawChart('gapChart', gapHistory, 'var(--purple)', 2);
+                drawChart('riskChart', riskHistory, 'var(--green)', 7);
+            }
+        }
+
+        // STATE
+        let tradesCount = 0;
+        let gapHistory = [];
+        let riskHistory = [];
+        let tradeLogData = [];
+        let counts = { ALL: 0, INFO: 0, SUCCESS: 0, WARNING: 0, ERROR: 0 };
+        let activeFilter = 'ALL';
+
+        const btnRun = document.getElementById('btn-run');
+        const btnReset = document.getElementById('btn-reset');
+
+        // LOGGING
+        function appendLog(status, msg) {
+            counts.ALL++;
+            if (counts[status] !== undefined) counts[status]++;
+            
+            ['dash-logs', 'full-logs'].forEach(containerId => {
+                const panel = document.getElementById(containerId);
+                const div = document.createElement('div');
+                div.className = `log-line stat-${status}`;
+                if (activeFilter !== 'ALL' && status !== activeFilter) div.classList.add('hide');
+                
+                const time = new Date().toLocaleTimeString() + '.' + Math.floor(Math.random()*1000).toString().padStart(3, '0');
+                
+                let color = 'var(--text)';
+                if(status === 'INFO') color = 'var(--blue)';
+                if(status === 'SUCCESS') color = 'var(--green)';
+                if(status === 'WARNING') color = 'var(--amber)';
+                if(status === 'ERROR') color = 'var(--red)';
+                if(status === 'SENT') color = 'var(--purple)';
+                
+                div.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-msg" style="color:${color}; font-weight:600;">${msg}</span>`;
+                panel.appendChild(div);
+                panel.scrollTop = panel.scrollHeight;
+            });
+
+            updateBadges();
+        }
+
+        function updateBadges() {
+            Object.keys(counts).forEach(k => {
+                const el = document.getElementById('c-' + k);
+                if (el) el.innerText = counts[k];
+            });
+        }
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                const target = e.currentTarget;
+                target.classList.add('active');
+                activeFilter = target.getAttribute('data-filter');
+                
+                document.querySelectorAll('.log-line').forEach(line => {
+                    if (activeFilter === 'ALL' || line.classList.contains('stat-' + activeFilter)) {
+                        line.classList.remove('hide');
+                    } else {
+                        line.classList.add('hide');
+                    }
+                });
+            });
+        });
+
+        // CHARTS
+        function drawChart(canvasId, dataArr, color, threshold) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.parentElement.clientWidth - 48; // padding
+            const h = 220;
+            canvas.width = w;
+            canvas.height = h;
+            ctx.clearRect(0, 0, w, h);
+
+            if (dataArr.length === 0) return;
+
+            const maxData = Math.max(10, Math.max(...dataArr) * 1.2);
+            const stepX = w / Math.max(10, dataArr.length - 1 || 1);
+
+            // Threshold line
+            ctx.beginPath();
+            ctx.strokeStyle = 'var(--red)';
+            ctx.setLineDash([5, 5]);
+            const ty = h - (threshold / maxData) * h;
+            ctx.moveTo(0, ty);
+            ctx.lineTo(w, ty);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Data line
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            dataArr.forEach((val, i) => {
+                const x = i * stepX;
+                const y = h - (val / maxData) * h;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Dots
+            ctx.fillStyle = 'var(--card-bg)';
+            dataArr.forEach((val, i) => {
+                const x = i * stepX;
+                const y = h - (val / maxData) * h;
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI*2);
+                ctx.fill();
+                ctx.stroke();
+            });
+        }
+
+        // TABLE
+        function addTableRow(pair, gap, score, decision, txHash) {
+            tradesCount++;
+            const time = new Date().toLocaleTimeString();
+            const decisionHtml = decision === 'APPROVED' ? '<span class="pill-approved">APPROVED</span>' : '<span class="pill-rejected">REJECTED</span>';
+            const rowHtml = `<tr>
+                <td>${tradesCount}</td>
+                <td>${time}</td>
+                <td style="font-weight:600;">${pair}</td>
+                <td>${gap.toFixed(2)}%</td>
+                <td>${score.toFixed(1)}</td>
+                <td>${decisionHtml}</td>
+                <td style="font-family:var(--font-mono); font-size:0.75rem; color:var(--muted);">${txHash || 'N/A'}</td>
+            </tr>`;
+            
+            document.querySelector('#dash-table tbody').insertAdjacentHTML('afterbegin', rowHtml);
+            document.querySelector('#full-table tbody').insertAdjacentHTML('afterbegin', rowHtml);
+            
+            if (document.querySelector('#dash-table tbody').children.length > 10) {
+                document.querySelector('#dash-table tbody').lastElementChild.remove();
+            }
+
+            // Update Analytics
+            document.getElementById('a-trades').innerText = tradesCount;
+            gapHistory.push(gap);
+            riskHistory.push(score);
+            if (gapHistory.length > 10) gapHistory.shift();
+            if (riskHistory.length > 10) riskHistory.shift();
+
+            const avgGap = gapHistory.reduce((a,b)=>a+b,0) / gapHistory.length;
+            const avgRisk = riskHistory.reduce((a,b)=>a+b,0) / riskHistory.length;
+            document.getElementById('a-gap').innerText = avgGap.toFixed(2) + '%';
+            document.getElementById('a-risk').innerText = avgRisk.toFixed(1);
+            
+            drawChart('gapChart', gapHistory, 'var(--purple)', 2);
+            drawChart('riskChart', riskHistory, 'var(--green)', 7);
+        }
+
+        // PIPELINE UI
+        function setCard(id, state) {
+            const card = document.getElementById('card-' + id);
+            if(card) {
+                card.className = 'card agent-card ' + state;
+                const ts = document.getElementById('ts-' + id);
+                if (state === 'active') ts.innerText = 'Running...';
+                if (state === 'done') ts.innerText = 'Completed ' + new Date().toLocaleTimeString();
+                if (state === 'failed') ts.innerText = 'Failed ' + new Date().toLocaleTimeString();
+                if (state === '') ts.innerText = 'Waiting...';
+            }
+        }
+        function setArrow(id, active) {
+            const arrow = document.getElementById('arrow-' + id);
+            if(arrow) arrow.className = active ? 'arrow-container active' : 'arrow-container';
+        }
+
+        function showBanner(msg) {
+            const banner = document.getElementById('banner');
+            banner.innerText = msg;
+            banner.classList.add('show');
+            setTimeout(() => banner.classList.remove('show'), 4000);
+        }
+
+        // RESET
+        btnReset.addEventListener('click', () => {
+            ['scout', 'analyst', 'trader', 'executor'].forEach(id => setCard(id, ''));
+            [1, 2, 3].forEach(id => setArrow(id, false));
+            document.getElementById('val-gap').innerHTML = '—';
+            document.getElementById('val-score').innerHTML = '—';
+            document.getElementById('val-decision').innerHTML = '—';
+            document.getElementById('val-decision').style.color = 'var(--text)';
+            document.getElementById('val-score').style.color = 'var(--text)';
+            appendLog('INFO', '[system] [CORE] [INFO] Pipeline reset to idle.');
+        });
+
+        // EXECUTION LOGIC (Backend Fallback Simulator)
+        function simulatePipeline() {
+            appendLog('WARNING', '[system] [CORE] [WARNING] Backend offline. Running simulated pipeline.');
+            
+            setCard('scout', 'active');
+            let gap = Math.random() * 5;
+            if (document.getElementById('toggle-force').checked && gap <= 2) gap += 2.5;
+            
+            const PAIRS = ['WETH/USDC', 'WBTC/USDT', 'LINK/USDC', 'UNI/WETH'];
+            const pair = PAIRS[Math.floor(Math.random() * PAIRS.length)];
+            
+            setTimeout(() => {
+                document.getElementById('val-gap').innerText = gap.toFixed(2) + '%';
+                appendLog('INFO', `[scout.swarm.eth] [CORE] [INFO] Detected ${pair} price gap: ${gap.toFixed(2)}%`);
+                
+                if (gap > 2) {
+                    setCard('scout', 'done');
+                    setArrow(1, true);
+                    setCard('analyst', 'active');
+                    
+                    setTimeout(() => {
+                        setArrow(1, false);
+                        let score = 6 + Math.random() * 4;
+                        document.getElementById('val-score').innerText = score.toFixed(1) + ' / 10';
+                        let decision = score >= 7 ? 'APPROVED' : 'REJECTED';
+                        
+                        document.getElementById('val-decision').innerText = decision;
+                        document.getElementById('val-decision').style.color = decision === 'APPROVED' ? 'var(--green)' : 'var(--red)';
+                        document.getElementById('val-score').style.color = decision === 'APPROVED' ? 'var(--green)' : 'var(--red)';
+                        
+                        appendLog('INFO', `[analyst.swarm.eth] [CORE] [INFO] Risk score: ${score.toFixed(1)}/10`);
+                        
+                        if (decision === 'APPROVED') {
+                            setCard('analyst', 'done');
+                            setArrow(2, true);
+                            setCard('trader', 'active');
+                            
+                            setTimeout(() => {
+                                setArrow(2, false);
+                                appendLog('SUCCESS', `[trader.swarm.eth] [CORE] [SUCCESS] Quote received.`);
+                                setCard('trader', 'done');
+                                setArrow(3, true);
+                                setCard('executor', 'active');
+                                
+                                setTimeout(() => {
+                                    setArrow(3, false);
+                                    let hash = '0x' + Array.from({length: 64}, () => Math.floor(Math.random()*16).toString(16)).join('');
+                                    appendLog('SUCCESS', `[executor.swarm.eth] [CORE] [SUCCESS] Tx Hash: ${hash}`);
+                                    setCard('executor', 'done');
+                                    
+                                    addTableRow(pair, gap, score, decision, hash);
+                                    document.getElementById('val-trades').innerText = tradesCount;
+                                    showBanner('Success! Trade confirmed.');
+                                    btnRun.disabled = false;
+                                }, 1000);
+                            }, 1000);
+                        } else {
+                            setCard('analyst', 'failed');
+                            appendLog('WARNING', `[analyst.swarm.eth] [CORE] [WARNING] Trade rejected.`);
+                            addTableRow(pair, gap, score, decision, null);
+                            btnRun.disabled = false;
+                        }
+                    }, 1000);
+                } else {
+                    setCard('scout', 'idle');
+                    appendLog('WARNING', `[scout.swarm.eth] [CORE] [WARNING] Gap too low, aborted.`);
+                    btnRun.disabled = false;
+                }
+            }, 1000);
+        }
+
+        // CONNECT BACKEND
+        btnRun.addEventListener('click', () => {
+            btnRun.disabled = true;
+            btnReset.click(); // Reset UI
+            btnRun.disabled = true;
+            
+            if (document.getElementById('toggle-demo').checked) {
+                simulatePipeline();
+                return;
+            }
+
+            fetch('/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ forceGap: document.getElementById('toggle-force').checked })
+            }).catch(err => {
+                simulatePipeline();
+            });
+        });
+
+        // SSE STREAMING
+        try {
+            const evtSource = new EventSource('/logs');
+            let tempGap = 0;
+            let tempScore = 0;
+            let tempDecision = '';
+            let tempPair = 'WETH/USDC';
+
+            evtSource.onmessage = function(event) {
+                if (document.getElementById('toggle-demo').checked) return; // ignore real SSE in demo
+                
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'LOG') {
+                    appendLog(data.status, data.msg);
+                } else if (data.type === 'STATE') {
+                    setCard(data.agent, data.state);
+                    
+                    if (data.agent === 'scout' && data.state === 'done') setArrow(1, true);
+                    if (data.agent === 'analyst' && data.state === 'active') setArrow(1, false);
+                    if (data.agent === 'analyst' && data.state === 'done') setArrow(2, true);
+                    if (data.agent === 'trader' && data.state === 'active') setArrow(2, false);
+                    if (data.agent === 'trader' && data.state === 'done') setArrow(3, true);
+                    if (data.agent === 'executor' && data.state === 'active') setArrow(3, false);
+                    
+                    if (data.state === 'failed' || data.state === 'idle') {
+                        btnRun.disabled = false;
+                        if(data.agent === 'analyst' && data.state === 'failed') addTableRow(tempPair, tempGap, tempScore, tempDecision, null);
+                    }
+                } else if (data.type === 'STAT') {
+                    if (data.id === 'val-gap') {
+                        tempGap = data.val;
+                        document.getElementById('val-gap').innerText = data.val.toFixed(2) + '%';
+                    } else if (data.id === 'val-pair') {
+                        tempPair = data.val;
+                    } else if (data.id === 'val-score') {
+                        tempScore = data.val;
+                        document.getElementById('val-score').innerText = data.val.toFixed(1) + ' / 10';
+                    } else if (data.id === 'val-decision') {
+                        tempDecision = data.val; // Guaranteed string APPROVED or REJECTED
+                        document.getElementById('val-decision').innerText = data.val;
+                        document.getElementById('val-decision').style.color = data.val === 'APPROVED' ? 'var(--green)' : 'var(--red)';
+                        document.getElementById('val-score').style.color = data.val === 'APPROVED' ? 'var(--green)' : 'var(--red)';
+                    } else if (data.id === 'trade-complete') {
+                        btnRun.disabled = false;
+                        showBanner('Success! Trade executed.');
+                    }
+                }
+            };
+            
+            // Note: the backend handles pushing to history `/history`. For simplicity we parse from logs or SSE directly.
+            // Ideally backend pushes `STAT` `tx-hash` but we can rely on history fetch if needed.
+        } catch(e) {
+            appendLog('ERROR', 'SSE not supported or connection failed.');
+        }
+
+        appendLog('INFO', '[system] [CORE] [INFO] Advanced SPA Initialized.');
+    </script>
+</body>
+</html>
